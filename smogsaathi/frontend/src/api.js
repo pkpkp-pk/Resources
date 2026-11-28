@@ -86,6 +86,9 @@ export const api = {
   getStations: (location, language, signal, radius = 20) => request('/v1/air/stations', {
     params: { lat: location.lat, lon: location.lon, radius }, language, signal,
   }),
+  resolveArea: (query, language, signal) => request('/v1/geo/resolve', {
+    params: { q: query }, language, signal,
+  }),
   getInsights: (location, language, signal) => request('/v1/insights/today', {
     params: { lat: location.lat, lon: location.lon }, language, signal,
   }),

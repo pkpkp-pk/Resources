@@ -98,14 +98,14 @@ class OpenAQProvider:
                 locations[loc["id"]] = loc
         for loc in locations.values():
             try:
-                self._sync_location(db, loc)
-                ok += 1
+                if self._sync_location(db, loc):
+                    ok += 1  # ok = locations that produced a usable reading
             except (httpx.HTTPError, KeyError, ValueError) as exc:
                 failed += 1
                 log.warning("location %s failed: %s", loc.get("id"), exc)
         return ok, failed
 
-    def _sync_location(self, db: Session, loc: dict) -> None:
+    def _sync_location(self, db: Session, loc: dict) -> bool:
         station_id = f"openaq-{loc['id']}"
         station = db.get(Station, station_id)
         coords = loc.get("coordinates") or {}
@@ -116,16 +116,18 @@ class OpenAQProvider:
             db.add(station)
             db.flush()
         latest = self._get(f"/locations/{loc['id']}/latest")
+        # v3 /latest results carry only sensorsId + value + datetime; parameter
+        # metadata (name, units) comes from the location's sensor list.
+        sensors = {s.get("id"): (s.get("parameter") or {}) for s in loc.get("sensors", [])}
         values: dict[str, float | None] = {p: None for p in OPENAQ_PARAMETERS}
         observed: datetime | None = None
         for result in latest.get("results", []):
-            sensor = result.get("sensorsId") or result.get("sensorId")
-            param = (result.get("parameter") or {})
-            name = param.get("name") if isinstance(param, dict) else None
+            param = sensors.get(result.get("sensorsId")) or {}
+            name = param.get("name")
+            units = param.get("units")
             value = result.get("value")
             if name not in OPENAQ_PARAMETERS or value is None:
                 continue
-            units = param.get("units") if isinstance(param, dict) else None
             if name == "co":
                 if units not in {"mg/m3", "mg/m³"}:
                     continue  # never guess unit conversions
@@ -136,11 +138,12 @@ class OpenAQProvider:
             if date:
                 observed = datetime.fromisoformat(date.replace("Z", "+00:00"))
         if not observed or all(v is None for v in values.values()):
-            return  # nothing usable; keep cached data, never invent values
+            return False  # nothing usable; keep cached data, never invent values
         db.add(Reading(station_id=station.id, observed_at=observed,
                        ingested_at=datetime.now(timezone.utc), **values,
                        aqi=None, source="openaq", raw_payload=latest))
         self._sync_weather(db, station)
+        return True
 
     def _sync_weather(self, db: Session, station: Station) -> None:
         def call():

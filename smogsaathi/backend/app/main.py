@@ -10,7 +10,7 @@ from .db import Base, SessionLocal, engine
 from .errors import error_response
 from .ingestion import ingest_once, start_scheduler
 from .models import Reading
-from .routers import admin, air, assistant, insights, plan, profile
+from .routers import admin, air, assistant, geo, insights, plan, profile
 from .rules import seed_rules
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -39,7 +39,7 @@ app = FastAPI(title="SmogSaathi API", version="1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list,
                    allow_methods=["*"], allow_headers=["*"])
 
-for module in (air, insights, assistant, profile, plan, admin):
+for module in (air, insights, assistant, profile, plan, admin, geo):
     app.include_router(module.router)
 
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLanguage } from '../i18n.js';
+import { api } from '../api.js';
 import Icon from './Icon.jsx';
 
 export const CITY_PRESETS = [
@@ -24,11 +25,28 @@ export function normalizeLocation(location, fallbackLabel) {
 }
 
 export default function LocationFields({ value, onChange, idPrefix = 'location', compact = false }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState(null);
+  const [resolving, setResolving] = useState(false);
+  const [resolveError, setResolveError] = useState(null);
 
   const update = (field, next) => onChange({ ...value, [field]: next });
+
+  const resolveArea = async () => {
+    const query = value.label?.trim();
+    if (!query || resolving) return;
+    setResolving(true);
+    setResolveError(null);
+    try {
+      const hit = await api.resolveArea(query, language);
+      onChange({ lat: hit.lat, lon: hit.lon, label: hit.label || query });
+    } catch (error) {
+      setResolveError(error.status === 404 ? t('errors.areaNotFound') : t('errors.areaResolveFailed'));
+    } finally {
+      setResolving(false);
+    }
+  };
 
   const detectLocation = () => {
     setGeoError(null);
@@ -73,16 +91,28 @@ export default function LocationFields({ value, onChange, idPrefix = 'location',
       {!compact && <p className="text-sm font-bold text-slate-800">{t('onboarding.manualTitle')}</p>}
       <div>
         <label className="field-label" htmlFor={`${idPrefix}-label`}>{t('onboarding.areaLabel')}</label>
-        <input
-          id={`${idPrefix}-label`}
-          className="field-input"
-          type="text"
-          value={value.label || ''}
-          onChange={(event) => update('label', event.target.value)}
-          placeholder={t('onboarding.areaPlaceholder')}
-          autoComplete="off"
-          maxLength={160}
-        />
+        <div className="flex gap-2">
+          <input
+            id={`${idPrefix}-label`}
+            className="field-input"
+            type="text"
+            value={value.label || ''}
+            onChange={(event) => { update('label', event.target.value); setResolveError(null); }}
+            onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); resolveArea(); } }}
+            placeholder={t('onboarding.areaPlaceholder')}
+            autoComplete="off"
+            maxLength={160}
+          />
+          <button
+            type="button"
+            className="btn-primary shrink-0"
+            onClick={resolveArea}
+            disabled={resolving || !value.label?.trim()}
+          >
+            {resolving ? t('onboarding.findingArea') : t('onboarding.findArea')}
+          </button>
+        </div>
+        {resolveError && <p className="mt-2 text-sm font-medium text-red-800" role="alert">{resolveError}</p>}
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
