@@ -1,0 +1,19 @@
+{
+  "name": "SmogSaathi — Air quality decisions",
+  "short_name": "SmogSaathi",
+  "description": "Local air quality, practical guidance, and a daily plan.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4F7F5",
+  "theme_color": "#12372A",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

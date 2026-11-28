@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: smog
+      POSTGRES_PASSWORD: smog
+      POSTGRES_DB: smogsaathi
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smog -d smogsaathi"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    environment:
+      SMOG_DATABASE_URL: postgresql+psycopg://smog:smog@db:5432/smogsaathi
+      SMOG_DATA_PROVIDER: ${SMOG_DATA_PROVIDER:-fixture}
+      SMOG_SCHEDULER_ENABLED: "false"  # the worker service owns ingestion
+      SMOG_GEMINI_API_KEY: ${SMOG_GEMINI_API_KEY:-}
+      SMOG_OPENAQ_API_KEY: ${SMOG_OPENAQ_API_KEY:-}
+      SMOG_ADMIN_TOKEN: ${SMOG_ADMIN_TOKEN:-dev-admin}
+      SMOG_CORS_ORIGINS: http://localhost:8080
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  worker:
+    build: ./backend
+    command: python -m app.worker
+    environment:
+      SMOG_DATABASE_URL: postgresql+psycopg://smog:smog@db:5432/smogsaathi
+      SMOG_DATA_PROVIDER: ${SMOG_DATA_PROVIDER:-fixture}
+      SMOG_OPENAQ_API_KEY: ${SMOG_OPENAQ_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ""  # same origin; nginx proxies /v1 to the api service
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata:

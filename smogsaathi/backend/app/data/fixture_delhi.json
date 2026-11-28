@@ -1,0 +1,45 @@
+{
+  "description": "Recorded sample values for offline development only. Replayed with fresh timestamps by the fixture provider; source is labelled 'fixture' everywhere. Never used to fill gaps in real data (FR-026).",
+  "stations": [
+    {
+      "id": "fixture-anand-vihar",
+      "name": "Anand Vihar",
+      "city": "Delhi",
+      "lat": 28.6469,
+      "lon": 77.3160,
+      "age_hours": 0.5,
+      "reading": {"pm25": 178.0, "pm10": 312.0, "no2": 62.0, "so2": 18.0, "co": 1.8, "o3": 34.0},
+      "weather": {"temp_c": 18.5, "humidity_pct": 64.0, "condition": "Haze"}
+    },
+    {
+      "id": "fixture-rk-puram",
+      "name": "R K Puram",
+      "city": "Delhi",
+      "lat": 28.5633,
+      "lon": 77.1768,
+      "age_hours": 0.75,
+      "reading": {"pm25": 96.0, "pm10": 188.0, "no2": 45.0, "so2": 12.0, "co": 1.1, "o3": 41.0},
+      "weather": {"temp_c": 19.0, "humidity_pct": 61.0, "condition": "Haze"}
+    },
+    {
+      "id": "fixture-sector-51-gurugram",
+      "name": "Sector 51, Gurugram",
+      "city": "Gurugram",
+      "lat": 28.4300,
+      "lon": 77.0650,
+      "age_hours": 5.0,
+      "reading": {"pm25": 132.0, "pm10": 240.0, "no2": 51.0, "so2": 14.0, "co": 1.4, "o3": 28.0},
+      "weather": {"temp_c": 18.0, "humidity_pct": 66.0, "condition": "Smog"}
+    },
+    {
+      "id": "fixture-sector-62-noida",
+      "name": "Sector 62, Noida",
+      "city": "Noida",
+      "lat": 28.6280,
+      "lon": 77.3650,
+      "age_hours": 1.0,
+      "reading": {"pm25": 88.0, "pm10": null, "no2": null, "so2": null, "co": null, "o3": null},
+      "weather": {"temp_c": 18.2, "humidity_pct": 63.0, "condition": "Haze"}
+    }
+  ]
+}
