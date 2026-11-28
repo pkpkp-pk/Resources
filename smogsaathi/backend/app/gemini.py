@@ -5,11 +5,14 @@ invents readings or forecasts, never diagnoses. Any failure — missing key,
 network error, bad JSON, number mismatch — falls back to rule template text.
 """
 import json
+import logging
 import re
 
 import httpx
 
 from .config import settings
+
+log = logging.getLogger("smogsaathi.gemini")
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
@@ -98,14 +101,27 @@ def explain(payload: dict, question: str | None, language: str) -> tuple[str, st
             params={"key": settings.gemini_api_key}, json=body, timeout=20.0)
         response.raise_for_status()
         candidates = response.json().get("candidates") or []
-        text = candidates[0]["content"]["parts"][0]["text"]
-    except (httpx.HTTPError, KeyError, IndexError, ValueError):
+        # Gemini 3.x may return thought parts before the text part; join all
+        # text parts instead of assuming parts[0] holds the answer.
+        parts = candidates[0].get("content", {}).get("parts", [])
+        text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+        if not text.strip():
+            raise ValueError("empty candidate text")
+    except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+        log.warning("gemini call failed, template fallback: %s", exc)
         return template, "template", []
     data = _extract_json(text)
     if not data:
+        log.warning("gemini JSON parse failed, template fallback: %.200s", text)
         return template, "template", []
     explanation = str(data["explanation"]).strip()
-    if not explanation or not numbers_grounded(explanation, payload):
+    if not explanation:
+        log.warning("gemini empty explanation, template fallback")
+        return template, "template", []
+    if not numbers_grounded(explanation, payload):
+        allowed = _context_numbers(payload)
+        bad = [m.group() for m in _NUMBER.finditer(explanation) if m.group() not in allowed]
+        log.warning("gemini ungrounded numbers %s, template fallback: %.200s", bad, explanation)
         return template, "template", []
     cited = [r for r in data.get("cited_rule_ids", [])
              if isinstance(r, str) and r in payload.get("rule_ids", [])]

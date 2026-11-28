@@ -73,9 +73,10 @@ def ask(body: AskRequest, request: Request,
                "rule_ids": [r.rule_id for r in matched], "template_text": template}
     answer, source, cited = explain(payload, question=question, language=language)
     if source == "gemini" and air.status != "Reliable":
-        # Guardrail holds even if the model ignored the instruction.
-        prefix = line("assistant.status_prefix", language, status=air.status)
-        if not answer.startswith(prefix):
+        # Guardrail holds even if the model ignored the instruction; skip the
+        # prefix when the model already disclosed the status in its own words.
+        if air.status.lower() not in answer[:200].lower():
+            prefix = line("assistant.status_prefix", language, status=air.status)
             answer = prefix + answer
 
     db.add(RecommendationLog(user_id=x_client_id, kind="assistant",

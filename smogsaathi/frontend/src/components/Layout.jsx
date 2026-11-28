@@ -41,6 +41,20 @@ export default function Layout({ children, showNavigation = true, onLanguageChan
   const { t } = useLanguage();
   return (
     <div className="min-h-screen">
+      <div className="ambient-canvas" aria-hidden="true">
+        <span className="ambient-glow ambient-glow--north" />
+        <span className="ambient-glow ambient-glow--east" />
+        <span className="ambient-orbit ambient-orbit--one" />
+        <span className="ambient-orbit ambient-orbit--two" />
+        <span className="ambient-orbit ambient-orbit--three" />
+        <span className="ambient-speck ambient-speck--one" />
+        <span className="ambient-speck ambient-speck--two" />
+        <span className="ambient-speck ambient-speck--three" />
+        <span className="ambient-speck ambient-speck--four" />
+        <span className="ambient-breeze ambient-breeze--one" />
+        <span className="ambient-breeze ambient-breeze--two" />
+        <span className="ambient-breeze ambient-breeze--three" />
+      </div>
       <a href="#main-content" className="fixed left-3 top-3 z-50 -translate-y-24 rounded-lg bg-white px-4 py-2 font-bold text-brand-900 shadow-lg focus:translate-y-0">
         {t('common.skip')}
       </a>

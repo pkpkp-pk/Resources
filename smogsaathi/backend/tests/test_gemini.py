@@ -24,6 +24,46 @@ def test_extract_json_handles_fences():
     assert _extract_json('{"other": 1}') is None
 
 
+def test_explain_handles_thought_parts(monkeypatch):
+    """Gemini 3.x can return a thought part before the JSON text part."""
+    import httpx
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [
+                {"thought": True, "thoughtSignature": "abc"},
+                {"text": '{"explanation": "AQI is 345. Stay indoors.", "cited_rule_ids": ["MASK_OUTDOORS_VERY_POOR"]}'},
+            ]}}]}
+
+    monkeypatch.setattr("app.gemini.settings.gemini_api_key", "k")
+    monkeypatch.setattr("app.gemini.httpx.post", lambda *a, **kw: FakeResponse())
+    text, source, cited = explain(PAYLOAD, question="jogging?", language="en")
+    assert source == "gemini"
+    assert "345" in text
+    assert cited == ["MASK_OUTDOORS_VERY_POOR"]
+
+
+def test_explain_ungrounded_number_falls_back(monkeypatch):
+    import httpx
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [
+                {"text": '{"explanation": "AQI is 999, run for 30 minutes.", "cited_rule_ids": []}'}]}}]}
+
+    monkeypatch.setattr("app.gemini.settings.gemini_api_key", "k")
+    monkeypatch.setattr("app.gemini.httpx.post", lambda *a, **kw: FakeResponse())
+    text, source, _ = explain(PAYLOAD, question="jogging?", language="en")
+    assert source == "template"
+    assert text == PAYLOAD["template_text"]
+
+
 def test_medical_detection_english_hindi():
     assert is_medical_question("What dosage of inhaler should I use?")
     assert is_medical_question("क्या मुझे दवा लेनी चाहिए?")
