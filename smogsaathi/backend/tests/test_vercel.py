@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
@@ -9,6 +10,8 @@ BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
 def test_vercel_serverless_entrypoint():
     """Import backend/api/index.py with VERCEL=1 and exercise the ASGI app."""
+    stale_db = Path(tempfile.gettempdir()) / "smogsaathi.db"
+    stale_db.unlink(missing_ok=True)  # fresh cold start, no aged fixture data
     env = dict(os.environ)
     env["VERCEL"] = "1"
     for key in list(env):

@@ -1,7 +1,7 @@
 """Build the typed, validated context every decision layer uses (SRS 8.3 step 2)."""
 import math
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
@@ -100,7 +100,10 @@ def build_air_context(db: Session, lat: float | None = None, lon: float | None =
         if lat is None or lon is None:
             return ctx
         stations = (db.query(Station).filter(Station.active.is_(True))
-                    .join(Reading, Reading.station_id == Station.id).distinct().all())
+                    .join(Reading, Reading.station_id == Station.id)
+                    .filter(Reading.observed_at >= datetime.now(timezone.utc)
+                            - timedelta(hours=settings.max_reading_age_hours))
+                    .distinct().all())
         if not stations:
             return ctx
         station = min(stations, key=lambda s: haversine_km(lat, lon, s.lat, s.lon))
@@ -112,6 +115,13 @@ def build_air_context(db: Session, lat: float | None = None, lon: float | None =
     if not reading:
         return ctx
     ctx.reading = reading
+    observed = reading.observed_at
+    if observed.tzinfo is None:
+        observed = observed.replace(tzinfo=timezone.utc)
+    if observed < utcnow() - timedelta(hours=settings.max_reading_age_hours):
+        # Beyond the Delayed range: ancient data gets no numeric advice (FR-025).
+        ctx.status = "Unavailable"
+        return ctx
     previous = (db.query(Reading).filter(Reading.station_id == station.id,
                                          Reading.observed_at < reading.observed_at)
                 .order_by(Reading.observed_at.desc()).first())

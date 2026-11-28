@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     scheduler_enabled: bool = True
     ingestion_interval_minutes: int = 15
     freshness_threshold_hours: float = 3.0
+    # Readings older than this are unusable, not merely Delayed: skipped at
+    # ingestion and treated as Unavailable at serve time (OpenAQ lists some
+    # stations whose last reading is years old).
+    max_reading_age_hours: float = 168.0  # 7 days
     admin_token: str = "dev-admin"
     cron_secret: str | None = None  # falls back to Vercel's CRON_SECRET env var
     assistant_rate_limit_per_minute: int = 10

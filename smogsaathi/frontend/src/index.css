@@ -129,8 +129,27 @@
   .brand-mark { box-shadow: inset 0 0 0 1px rgba(255,255,255,.55), 0 8px 16px rgba(0,0,0,.12); }
   .mobile-nav { box-shadow: 0 -12px 30px rgba(15, 44, 29, 0.11); }
   .air-card { border-color: rgba(255,255,255,.92); }
-  .air-hero::after { content: ''; position: absolute; width: 15rem; height: 15rem; right: -4rem; top: -6rem; border: 1px solid currentColor; border-radius: 999px; opacity: .14; box-shadow: 0 0 0 2rem rgba(255,255,255,.04), 0 0 0 4rem rgba(255,255,255,.025); }
+  .air-hero { isolation: isolate; overflow: hidden; }
+  .air-hero::before { content: ''; position: absolute; inset: -35%; z-index: -1; background: radial-gradient(circle at 72% 30%, rgba(255,255,255,.22), transparent 24%), linear-gradient(120deg, transparent 20%, rgba(255,255,255,.10) 48%, transparent 72%); transform: rotate(-8deg); animation: atmosphere-shift 16s cubic-bezier(.45,.05,.55,.95) infinite alternate; }
+  .air-hero::after { content: ''; position: absolute; width: 15rem; height: 15rem; right: -4rem; top: -6rem; border: 1px solid currentColor; border-radius: 999px; opacity: .14; box-shadow: 0 0 0 2rem rgba(255,255,255,.04), 0 0 0 4rem rgba(255,255,255,.025); animation: orbit-breathe 8s ease-in-out infinite; }
   .air-hero > * { position: relative; z-index: 1; }
+  .air-particle { position: absolute; z-index: 0; display: block; width: .65rem; height: .65rem; border: 1px solid currentColor; border-radius: 999px; opacity: .26; filter: blur(.2px); will-change: transform, opacity; animation: air-drift 7s cubic-bezier(.37,0,.63,1) infinite; }
+  .air-particle--one { left: 48%; top: 24%; animation-delay: -1s; }
+  .air-particle--two { left: 69%; top: 65%; width: .38rem; height: .38rem; animation-duration: 9s; animation-delay: -3s; }
+  .air-particle--three { left: 84%; top: 34%; width: .46rem; height: .46rem; animation-duration: 6s; animation-delay: -5s; }
+  .air-particle--four { left: 58%; top: 76%; width: .28rem; height: .28rem; animation-duration: 12s; animation-delay: -7s; opacity: .18; }
+  .air-hero--good .air-particle { animation-duration: 10s; opacity: .4; }
+  .air-hero--satisfactory .air-particle { animation-duration: 8s; }
+  .air-hero--moderate .air-particle { animation-duration: 6s; opacity: .3; }
+  .air-hero--poor .air-particle, .air-hero--very-poor .air-particle { animation-duration: 4s; opacity: .2; }
+  .air-hero--severe .air-particle { animation-duration: 2.8s; opacity: .16; }
+  .weather--rain .air-particle, .weather--drizzle .air-particle { border-radius: 0 100% 100% 100%; transform: rotate(45deg); animation-name: rain-fall; }
+  .weather--windy .air-particle, .weather--breezy .air-particle { animation-name: wind-sweep; }
+  @keyframes atmosphere-shift { from { transform: translate3d(-3%, 2%, 0) rotate(-8deg) scale(1); } to { transform: translate3d(4%, -3%, 0) rotate(-2deg) scale(1.08); } }
+  @keyframes orbit-breathe { 0%, 100% { transform: scale(.96) rotate(0deg); opacity: .10; } 50% { transform: scale(1.04) rotate(9deg); opacity: .19; } }
+  @keyframes air-drift { 0%, 100% { transform: translate3d(-4px, 10px, 0) scale(.75); opacity: .12; } 35% { transform: translate3d(10px, -2px, 0) scale(1); opacity: .28; } 70% { transform: translate3d(27px, -24px, 0) scale(1.18); opacity: .18; } }
+  @keyframes rain-fall { 0% { transform: translate3d(0, -20px, 0) rotate(45deg); opacity: 0; } 35% { opacity: .35; } 100% { transform: translate3d(-18px, 120px, 0) rotate(45deg); opacity: 0; } }
+  @keyframes wind-sweep { 0%, 100% { transform: translateX(-10px); } 50% { transform: translateX(42px); } }
   .insights-card { background: linear-gradient(145deg, rgba(255,255,255,.92), rgba(245,250,246,.88)); }
   .stations-card { background: rgba(249,252,249,.9); }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { getAqiCategoryLabel, getAqiColor, getAqiTextColor, getDataStatusLabel } from '../aqi.js';
+import { getAqiCategoryLabel, getAqiColor, getAqiTextColor, getDataStatusLabel, normalizeAqiCategory } from '../aqi.js';
 import { formatDateTime, formatNumber } from '../format.js';
 import { useLanguage } from '../i18n.js';
 import ScreenHeader from '../components/ScreenHeader.jsx';
@@ -27,6 +27,8 @@ function CurrentAirCard({ data, language }) {
   const unavailable = data?.data_status?.status === 'Unavailable' || !reading;
   const color = getAqiColor(reading?.aqi_category);
   const textColor = getAqiTextColor(reading?.aqi_category);
+  const airQualityClass = (normalizeAqiCategory(reading?.aqi_category) || 'unknown').toLowerCase().replaceAll(' ', '-');
+  const weatherClass = String(weather?.condition || '').toLowerCase().replace(/[^a-z]+/g, '-');
 
   return (
     <section className="card air-card overflow-hidden p-0" aria-labelledby="current-air-heading">
@@ -49,7 +51,11 @@ function CurrentAirCard({ data, language }) {
         </div>
       ) : (
         <>
-          <div className="air-hero relative overflow-hidden p-5 sm:p-7" style={{ backgroundColor: color, color: textColor }}>
+          <div className={`air-hero air-hero--${airQualityClass} weather--${weatherClass} relative overflow-hidden p-5 sm:p-7`} style={{ backgroundColor: color, color: textColor }}>
+            <span className="air-particle air-particle--one" aria-hidden="true" />
+            <span className="air-particle air-particle--two" aria-hidden="true" />
+            <span className="air-particle air-particle--three" aria-hidden="true" />
+            <span className="air-particle air-particle--four" aria-hidden="true" />
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-sm font-bold uppercase tracking-wide">{t('aqi.label')}</p>

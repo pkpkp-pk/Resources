@@ -139,6 +139,9 @@ class OpenAQProvider:
                 observed = datetime.fromisoformat(date.replace("Z", "+00:00"))
         if not observed or all(v is None for v in values.values()):
             return False  # nothing usable; keep cached data, never invent values
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=settings.max_reading_age_hours)
+        if observed < cutoff:
+            return False  # ancient station history is not current air quality
         db.add(Reading(station_id=station.id, observed_at=observed,
                        ingested_at=datetime.now(timezone.utc), **values,
                        aqi=None, source="openaq", raw_payload=latest))
