@@ -32,10 +32,33 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
+
+def normalise_postgres_url(url: str) -> str:
+    """Force the psycopg driver and SQLAlchemy 2 scheme spelling."""
+    for scheme in ("postgres://", "postgresql://"):
+        if url.startswith(scheme):
+            return "postgresql+psycopg://" + url[len(scheme):]
+    return url
+
+
+def _supabase_postgres_url() -> str | None:
+    """Vercel Supabase integration injects SMOG_POSTGRES_URL (pooled) and
+    SMOG_POSTGRES_URL_NON_POOLING. Prefer the pooled URL for serverless."""
+    for key in ("SMOG_POSTGRES_URL", "SMOG_POSTGRES_URL_NON_POOLING"):
+        url = os.environ.get(key)
+        if url:
+            return normalise_postgres_url(url)
+    return None
+
+
+_supabase_url = None if "SMOG_DATABASE_URL" in os.environ else _supabase_postgres_url()
+if _supabase_url:
+    settings.database_url = _supabase_url
+
 # Vercel serverless: filesystem is read-only except /tmp, and background
 # schedulers do not run. Ingestion is driven by Vercel Cron instead.
 if os.environ.get("VERCEL"):
-    if "SMOG_DATABASE_URL" not in os.environ:
+    if "SMOG_DATABASE_URL" not in os.environ and not _supabase_url:
         # Ephemeral demo storage; /tmp on Vercel, $TMPDIR elsewhere.
         settings.database_url = f"sqlite:///{tempfile.gettempdir()}/smogsaathi.db"
     if "SMOG_SCHEDULER_ENABLED" not in os.environ:
