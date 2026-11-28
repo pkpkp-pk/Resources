@@ -1,6 +1,7 @@
 """Application settings. Secrets arrive only through environment variables."""
 import os
 import tempfile
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -34,11 +35,21 @@ settings = Settings()
 
 
 def normalise_postgres_url(url: str) -> str:
-    """Force the psycopg driver and SQLAlchemy 2 scheme spelling."""
+    """Force the psycopg driver and drop non-libpq query params.
+
+    The Vercel Supabase integration appends `supa=base-pooler.x` for its own
+    tooling; libpq rejects it with `invalid connection option "supa"`.
+    """
     for scheme in ("postgres://", "postgresql://"):
         if url.startswith(scheme):
-            return "postgresql+psycopg://" + url[len(scheme):]
-    return url
+            url = "postgresql+psycopg://" + url[len(scheme):]
+            break
+    if not url.startswith("postgresql"):
+        return url  # e.g. sqlite URLs pass through untouched
+    parts = urlsplit(url)
+    query = urlencode([(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+                       if k != "supa"])
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, query, parts.fragment))
 
 
 def _supabase_postgres_url() -> str | None:
