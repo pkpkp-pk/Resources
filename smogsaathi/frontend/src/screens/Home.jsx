@@ -276,7 +276,7 @@ export default function Home({ profile }) {
   return (
     <div className="page-shell">
       <ScreenHeader title={t('home.title')} subtitle={t('home.subtitle')} onRefresh={refresh} refreshing={loading}>
-        <span className="hidden max-w-48 truncate text-sm font-semibold text-slate-600 lg:block">{location.label}</span>
+        <span className="hidden max-w-56 truncate rounded-full border border-brand-100 bg-white/80 px-3 py-2 text-sm font-semibold text-brand-800 shadow-sm lg:block">{location.label}</span>
       </ScreenHeader>
       {loading && !current && !insights ? <LoadingState /> : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">

@@ -16,7 +16,10 @@
   }
 
   html {
-    background: #f4f7f5;
+    background:
+      radial-gradient(circle at 8% 0%, rgba(184, 224, 196, 0.42), transparent 28rem),
+      radial-gradient(circle at 94% 16%, rgba(222, 235, 214, 0.52), transparent 24rem),
+      #f3f7f4;
     color-scheme: light;
     scroll-behavior: smooth;
   }
@@ -25,8 +28,11 @@
     margin: 0;
     min-width: 320px;
     min-height: 100vh;
-    background: #f4f7f5;
-    color: #17251e;
+    background:
+      radial-gradient(circle at 8% 0%, rgba(184, 224, 196, 0.42), transparent 28rem),
+      radial-gradient(circle at 94% 16%, rgba(222, 235, 214, 0.52), transparent 24rem),
+      #f3f7f4;
+    color: #16251d;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
@@ -60,7 +66,7 @@
 
 @layer components {
   .page-shell {
-    @apply mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 md:pb-12 md:pt-8;
+    @apply mx-auto w-full max-w-6xl px-4 pb-28 pt-7 sm:px-6 md:pb-12 md:pt-10;
   }
 
   .page-heading {
@@ -68,7 +74,7 @@
   }
 
   .page-title {
-    @apply text-2xl font-bold tracking-tight text-brand-900 sm:text-3xl;
+    @apply text-3xl font-extrabold tracking-[-0.04em] text-brand-900 sm:text-4xl;
   }
 
   .page-subtitle {
@@ -76,7 +82,7 @@
   }
 
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm;
+    @apply rounded-[1.35rem] border border-white/80 bg-white/85 p-5 shadow-[0_16px_45px_rgba(22,59,39,0.07)] backdrop-blur-sm sm:p-6;
   }
 
   .section-title {
@@ -84,7 +90,7 @@
   }
 
   .btn-primary {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-bold text-white shadow-[0_8px_18px_rgba(27,86,56,0.2)] transition hover:-translate-y-0.5 hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-secondary {
@@ -104,7 +110,7 @@
   }
 
   .field-input {
-    @apply min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-500 hover:border-slate-400 focus:border-brand-600;
+    @apply min-h-11 w-full rounded-xl border border-slate-200 bg-white/90 px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-500 shadow-sm hover:border-slate-400 focus:border-brand-600;
   }
 
   .field-help {
@@ -118,6 +124,10 @@
   .tag {
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold;
   }
+
+  .app-header { background: linear-gradient(120deg, #12372a 0%, #1b5638 62%, #236b45 100%); box-shadow: 0 8px 24px rgba(18, 55, 42, 0.16); }
+  .brand-mark { box-shadow: inset 0 0 0 1px rgba(255,255,255,.55), 0 8px 16px rgba(0,0,0,.12); }
+  .mobile-nav { box-shadow: 0 -12px 30px rgba(15, 44, 29, 0.11); }
 }
 
 @media (prefers-reduced-motion: reduce) {

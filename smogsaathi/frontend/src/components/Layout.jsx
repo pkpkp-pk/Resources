@@ -17,7 +17,7 @@ function Navigation({ mobile = false }) {
     <nav
       aria-label={t('nav.primary')}
       className={mobile
-        ? 'fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-4px_18px_rgba(15,23,42,0.06)] backdrop-blur md:hidden'
+        ? 'mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/70 bg-white/90 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:hidden'
         : 'hidden items-center gap-1 md:flex'}
     >
       {navItems.map((item) => (
@@ -44,10 +44,10 @@ export default function Layout({ children, showNavigation = true, onLanguageChan
       <a href="#main-content" className="fixed left-3 top-3 z-50 -translate-y-24 rounded-lg bg-white px-4 py-2 font-bold text-brand-900 shadow-lg focus:translate-y-0">
         {t('common.skip')}
       </a>
-      <header className="sticky top-0 z-30 border-b border-brand-800 bg-brand-900 text-white shadow-sm">
+      <header className="app-header sticky top-0 z-30 border-b border-white/10 text-white">
         <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
           <NavLink to="/" className="flex min-w-0 items-center gap-2.5 rounded-lg" aria-label={t('app.name')}>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-800">
+            <span className="brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-800">
               <Icon name="leaf" size={25} strokeWidth={2} />
             </span>
             <span className="min-w-0">
