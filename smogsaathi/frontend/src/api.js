@@ -1,5 +1,6 @@
-// Empty VITE_API_URL = same origin (docker-compose nginx proxies /v1 to the API).
-const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+// Same origin in production (Vercel routes /v1 to the backend service;
+// docker-compose nginx proxies /v1). Localhost API only during vite dev.
+const BASE_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8000' : '');
 const CLIENT_ID_KEY = 'smog_client_id';
 
 export function getClientId() {

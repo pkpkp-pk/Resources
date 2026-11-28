@@ -4,11 +4,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_vercel_serverless_entrypoint():
-    """Import api/index.py with VERCEL=1 and exercise the ASGI app."""
+    """Import backend/api/index.py with VERCEL=1 and exercise the ASGI app."""
     env = dict(os.environ)
     env["VERCEL"] = "1"
     for key in list(env):
@@ -31,7 +31,7 @@ with TestClient(app) as client:
     assert data["reading"]["aqi"] == 345  # cold-start fixture ingest ran
     print(json.dumps({"entrypoint": "ok", "status": data["data_status"]["status"]}))
 """
-    result = subprocess.run([sys.executable, "-c", script], cwd=REPO_ROOT, env=env,
+    result = subprocess.run([sys.executable, "-c", script], cwd=BACKEND_ROOT, env=env,
                             capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stderr[-2000:]
     assert json.loads(result.stdout.strip().splitlines()[-1])["entrypoint"] == "ok"

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "backend": {
+      "root": "smogsaathi/backend",
+      "framework": "fastapi"
+    },
+    "frontend": {
+      "root": "smogsaathi/frontend",
+      "framework": "vite"
+    }
+  },
+  "rewrites": [
+    { "source": "/v1/:path*", "destination": { "service": "backend" } },
+    { "source": "/healthz", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ],
+  "crons": [
+    { "path": "/v1/admin/cron/ingest", "schedule": "*/15 * * * *" }
+  ]
+}
