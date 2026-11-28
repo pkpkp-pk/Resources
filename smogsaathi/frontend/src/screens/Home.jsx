@@ -29,7 +29,7 @@ function CurrentAirCard({ data, language }) {
   const textColor = getAqiTextColor(reading?.aqi_category);
 
   return (
-    <section className="card overflow-hidden p-0" aria-labelledby="current-air-heading">
+    <section className="card air-card overflow-hidden p-0" aria-labelledby="current-air-heading">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
         <h2 id="current-air-heading" className="section-title">{t('home.currentAir')}</h2>
         <DataStatusBadge dataStatus={data?.data_status} />
@@ -49,7 +49,7 @@ function CurrentAirCard({ data, language }) {
         </div>
       ) : (
         <>
-          <div className="p-5 sm:p-6" style={{ backgroundColor: color, color: textColor }}>
+          <div className="air-hero relative overflow-hidden p-5 sm:p-7" style={{ backgroundColor: color, color: textColor }}>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-sm font-bold uppercase tracking-wide">{t('aqi.label')}</p>
@@ -142,7 +142,7 @@ function InsightsCard({ data, language }) {
   const recommendations = data?.recommendations?.slice(0, 3) || [];
 
   return (
-    <section className="card" aria-labelledby="insights-heading">
+    <section className="card insights-card" aria-labelledby="insights-heading">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="insights-heading" className="section-title">{t('home.intelligence')}</h2>
@@ -207,7 +207,7 @@ function StationsCard({ data, language }) {
   const { t } = useLanguage();
   const stations = data?.stations || [];
   return (
-    <section className="card" aria-labelledby="stations-heading">
+    <section className="card stations-card" aria-labelledby="stations-heading">
       <h2 id="stations-heading" className="section-title">{t('home.nearbyStations')}</h2>
       {stations.length ? (
         <ul className="mt-4 divide-y divide-slate-200">
