@@ -16,6 +16,6 @@
     { "source": "/(.*)", "destination": { "service": "frontend" } }
   ],
   "crons": [
-    { "path": "/v1/admin/cron/ingest", "schedule": "*/15 * * * *" }
+    { "path": "/v1/admin/cron/ingest", "schedule": "0 0 * * *" }
   ]
 }
