@@ -2,7 +2,9 @@
 
 Gemini only explains structured rule output. It never computes AQI, never
 invents readings or forecasts, never diagnoses. Any failure — missing key,
-network error, bad JSON, number mismatch — falls back to rule template text.
+network error, bad JSON, number/station mismatch, forbidden claim — falls back
+to rule template text. The API key travels in the x-goog-api-key header, never
+in URLs, so it cannot leak through logs or error messages.
 """
 import json
 import logging
@@ -18,7 +20,7 @@ API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:gener
 
 SYSTEM_PROMPT = """You are the explanation layer of SmogSaathi.
 Hard rules:
-- Use ONLY the supplied JSON context and recommendations. Never add environmental numbers, AQI values, station names or forecasts that are not in the context.
+- Use ONLY the supplied JSON context, recommendations and retrieved passages. Never add environmental numbers, AQI values, station names or forecasts that are not in the context.
 - If data status is not "Reliable", say so FIRST, before any advice.
 - Never diagnose, never discuss medication or dosages, never give medical advice. Defer medical questions to a qualified professional.
 - Health precautions must follow the supplied recommendation texts; do not invent new precautions.
@@ -27,14 +29,24 @@ Hard rules:
 - Output strict JSON: {"explanation": string, "cited_rule_ids": [string]}.
 """
 
-# \b works only for the Latin alternatives: Devanagari combining vowel signs
-# are not \w in Python re, so Hindi terms match without word boundaries.
+# Prefix stems without a trailing \b: "diagnos" must also catch "diagnose" and
+# "diagnosis". \b works only for Latin alternatives anyway — Devanagari
+# combining vowel signs are not \w in Python re, so Hindi terms match bare.
 MEDICAL_PATTERN = re.compile(
-    r"\b(diagnos|prescrib|medicin|medication|dosage|dose|tablet|inhaler|asthma attack|"
-    r"emergency|breathless|chest pain)\b"
+    r"\b(diagnos|prescrib|medicin|medication|dosage|dose|tablet|inhaler|asthma|"
+    r"emergency|breathless|chest pain|puffs?)"
     r"|दवा|डॉक्टर|निदान|साँस फूल|सीने में दर्द", re.IGNORECASE)
 
+# Claims the explanation must never make (SRS 8.3 step 5): diagnosis/medication
+# and any forecast or prediction (no forecast source exists in P0).
+OUTPUT_FORBIDDEN = re.compile(
+    r"\b(diagnos|prescrib|medicin|medication|dosage|puffs?|you have (asthma|copd|"
+    r"bronchitis)|forecast|predicted|prediction|expected aqi|will be \d+)\b"
+    r"|दवा|निदान|पूर्वानुमान", re.IGNORECASE)
+
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
+# "Station Anand Vihar" / "station R K Puram" style mentions.
+_STATION_MENTION = re.compile(r"[Ss]tation\s+([A-Z][\w&.'-]*(?:\s+[A-Z][\w&.'-]*){0,6})")
 
 
 def is_medical_question(text: str) -> bool:
@@ -47,21 +59,34 @@ def sanitise_question(text: str) -> str:
     return cleaned[: settings.assistant_max_question_chars]
 
 
+def _grounding_payload(payload: dict) -> dict:
+    """Grounding source: context + recommendations + template. The user's
+    question is excluded so user-supplied numbers cannot validate an answer."""
+    return {k: v for k, v in payload.items() if k != "question"}
+
+
 def _context_numbers(payload: dict) -> set[str]:
-    """Every numeric token appearing anywhere in the supplied context."""
-    return set(_NUMBER.findall(json.dumps(payload)))
+    return set(_NUMBER.findall(json.dumps(_grounding_payload(payload))))
 
 
 def numbers_grounded(answer: str, payload: dict) -> bool:
-    """FR-037 / TR-005: each number in the answer must exist in the context.
-
-    Times (HH:MM) are exempted component-wise only when both components appear.
-    """
+    """FR-037 / TR-005: each number in the answer must exist in the context."""
     allowed = _context_numbers(payload)
-    for match in _NUMBER.finditer(answer):
-        if match.group() not in allowed:
+    return all(m.group() in allowed for m in _NUMBER.finditer(answer))
+
+
+def stations_grounded(answer: str, payload: dict) -> bool:
+    """Any station named in the answer must be the context station."""
+    context_text = json.dumps(_grounding_payload(payload))
+    for match in _STATION_MENTION.finditer(answer):
+        name = match.group(1).strip()
+        if name and name not in context_text:
             return False
     return True
+
+
+def claims_allowed(answer: str) -> bool:
+    return not OUTPUT_FORBIDDEN.search(answer)
 
 
 def _extract_json(text: str) -> dict | None:
@@ -73,6 +98,13 @@ def _extract_json(text: str) -> dict | None:
         return data if isinstance(data, dict) and "explanation" in data else None
     except (json.JSONDecodeError, ValueError):
         return None
+
+
+def _safe_error(exc: Exception) -> str:
+    """Error description without request URLs or upstream bodies."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTP {exc.response.status_code}"
+    return type(exc).__name__
 
 
 def explain(payload: dict, question: str | None, language: str) -> tuple[str, str, list[str]]:
@@ -98,7 +130,8 @@ def explain(payload: dict, question: str | None, language: str) -> tuple[str, st
     try:
         response = httpx.post(
             API_URL.format(model=settings.gemini_model),
-            params={"key": settings.gemini_api_key}, json=body, timeout=20.0)
+            headers={"x-goog-api-key": settings.gemini_api_key},
+            json=body, timeout=20.0)
         response.raise_for_status()
         candidates = response.json().get("candidates") or []
         # Gemini 3.x may return thought parts before the text part; join all
@@ -108,7 +141,7 @@ def explain(payload: dict, question: str | None, language: str) -> tuple[str, st
         if not text.strip():
             raise ValueError("empty candidate text")
     except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
-        log.warning("gemini call failed, template fallback: %s", exc)
+        log.warning("gemini call failed, template fallback: %s", _safe_error(exc))
         return template, "template", []
     data = _extract_json(text)
     if not data:
@@ -123,6 +156,14 @@ def explain(payload: dict, question: str | None, language: str) -> tuple[str, st
         bad = [m.group() for m in _NUMBER.finditer(explanation) if m.group() not in allowed]
         log.warning("gemini ungrounded numbers %s, template fallback: %.200s", bad, explanation)
         return template, "template", []
-    cited = [r for r in data.get("cited_rule_ids", [])
-             if isinstance(r, str) and r in payload.get("rule_ids", [])]
+    if not stations_grounded(explanation, payload):
+        log.warning("gemini unknown station name, template fallback: %.200s", explanation)
+        return template, "template", []
+    if not claims_allowed(explanation):
+        log.warning("gemini forbidden claim, template fallback: %.200s", explanation)
+        return template, "template", []
+    cited_raw = data.get("cited_rule_ids")
+    if not isinstance(cited_raw, list):
+        cited_raw = []
+    cited = [r for r in cited_raw if isinstance(r, str) and r in payload.get("rule_ids", [])]
     return explanation, "gemini", cited

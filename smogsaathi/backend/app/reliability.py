@@ -3,7 +3,9 @@
 Failing values are flagged and excluded, never corrected (FR-023).
 Nothing here estimates or interpolates missing values (FR-026).
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+
+import math
 
 POLLUTANTS = ["pm25", "pm10", "no2", "so2", "co", "o3"]
 
@@ -26,6 +28,9 @@ def plausible_values(values: dict[str, float | None],
     for p in POLLUTANTS:
         v = values.get(p)
         if v is None:
+            continue
+        if not math.isfinite(v):
+            flagged.append(p)  # NaN/inf are not measurements
             continue
         bad = v < 0 or v > CEILINGS[p]
         if not bad and previous and previous.get(p) is not None:
@@ -54,6 +59,8 @@ def reading_status(values: dict[str, float | None] | None,
         return "Unavailable"
     if observed_at.tzinfo is None:
         observed_at = observed_at.replace(tzinfo=timezone.utc)
+    if observed_at > now + timedelta(minutes=15):
+        return "Unavailable"  # future timestamp beyond clock skew is implausible
     age_hours = (now - observed_at).total_seconds() / 3600
     if age_hours > freshness_hours:
         return "Delayed"

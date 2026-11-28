@@ -91,26 +91,37 @@ class AirContext:
 
 def build_air_context(db: Session, lat: float | None = None, lon: float | None = None,
                       station_id: str | None = None) -> AirContext:
-    ctx = AirContext()
     if station_id:
         station = db.get(Station, station_id)
-        if station and lat is not None and lon is not None:
-            ctx.distance_km = haversine_km(lat, lon, station.lat, station.lon)
-    else:
-        if lat is None or lon is None:
+        if not station:
+            return AirContext()
+        distance = (haversine_km(lat, lon, station.lat, station.lon)
+                    if lat is not None and lon is not None else None)
+        return _evaluate_station(db, station, distance)
+    if lat is None or lon is None:
+        return AirContext()
+    stations = (db.query(Station).filter(Station.active.is_(True))
+                .join(Reading, Reading.station_id == Station.id)
+                .filter(Reading.observed_at >= datetime.now(timezone.utc)
+                        - timedelta(hours=settings.max_reading_age_hours))
+                .distinct().all())
+    if not stations:
+        return AirContext()
+    # Nearest USABLE station (FR-010): a closer station whose values all fail
+    # plausibility must not hide a usable station slightly farther away.
+    stations.sort(key=lambda s: haversine_km(lat, lon, s.lat, s.lon))
+    nearest_unusable: AirContext | None = None
+    for station in stations:
+        ctx = _evaluate_station(db, station, haversine_km(lat, lon, station.lat, station.lon))
+        if ctx.status != "Unavailable":
             return ctx
-        stations = (db.query(Station).filter(Station.active.is_(True))
-                    .join(Reading, Reading.station_id == Station.id)
-                    .filter(Reading.observed_at >= datetime.now(timezone.utc)
-                            - timedelta(hours=settings.max_reading_age_hours))
-                    .distinct().all())
-        if not stations:
-            return ctx
-        station = min(stations, key=lambda s: haversine_km(lat, lon, s.lat, s.lon))
-        ctx.distance_km = haversine_km(lat, lon, station.lat, station.lon)
-    if not station:
-        return ctx
-    ctx.station = station
+        if nearest_unusable is None:
+            nearest_unusable = ctx
+    return nearest_unusable or AirContext()
+
+
+def _evaluate_station(db: Session, station: Station, distance_km: float | None) -> AirContext:
+    ctx = AirContext(station=station, distance_km=distance_km)
     reading = latest_reading(db, station.id)
     if not reading:
         return ctx
@@ -137,7 +148,9 @@ def build_air_context(db: Session, lat: float | None = None, lon: float | None =
         ctx.category = reading.aqi_category or category_for(ctx.aqi)
         ctx.aqi_origin = "official"
         ctx.dominant = reading.dominant_pollutant
-    else:
+    elif ctx.status in {"Reliable", "Delayed"}:
+        # Computed AQI requires the minimum pollutant set (SRS 8.1/8.2);
+        # Incomplete readings never get a computed number.
         computed = compute_aqi(ctx.values)
         if computed:
             ctx.aqi = computed["aqi"]
@@ -147,6 +160,13 @@ def build_air_context(db: Session, lat: float | None = None, lon: float | None =
     ctx.weather = (db.query(WeatherObs).filter_by(area=station.city)
                    .order_by(WeatherObs.observed_at.desc()).first())
     return ctx
+
+
+def rule_context_snapshot(rc: RuleContext) -> dict:
+    """Minimal inputs needed to reproduce a rule decision (FR-112 audit)."""
+    return {"aqi_category": rc.aqi_category, "data_status": rc.data_status,
+            "activities": sorted(rc.activities), "has_purifier": rc.has_purifier,
+            "sensitivity": rc.sensitivity, "open_commute": rc.open_commute}
 
 
 def get_user_profile(db: Session, client_id: str | None) -> tuple[User | None, Profile | None]:

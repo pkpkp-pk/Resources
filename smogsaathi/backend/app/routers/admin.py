@@ -43,7 +43,12 @@ def _timed(check):
         return {"status": "ok", "detail": detail,
                 "latency_ms": round((time.monotonic() - start) * 1000)}
     except Exception as exc:
-        return {"status": "down", "detail": str(exc)[:300],
+        # Never leak request URLs (they may embed keys) or upstream bodies.
+        if isinstance(exc, httpx.HTTPStatusError):
+            detail = f"HTTP {exc.response.status_code}"
+        else:
+            detail = type(exc).__name__
+        return {"status": "down", "detail": detail,
                 "latency_ms": round((time.monotonic() - start) * 1000)}
 
 
@@ -59,7 +64,7 @@ def dependencies(x_admin_token: str | None = Header(None, alias="X-Admin-Token")
         def check_gemini():
             response = httpx.get(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}",
-                params={"key": settings.gemini_api_key}, timeout=10.0)
+                headers={"x-goog-api-key": settings.gemini_api_key}, timeout=10.0)
             response.raise_for_status()
             return f"model {settings.gemini_model} reachable, key valid"
         result["gemini"] = _timed(check_gemini)

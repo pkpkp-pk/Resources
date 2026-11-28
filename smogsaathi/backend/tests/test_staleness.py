@@ -34,12 +34,13 @@ def test_ancient_reading_is_unavailable_not_delayed():
 def test_nearest_selection_prefers_fresh_over_closer_ancient():
     db = SessionLocal()
     try:
-        _station(db, "ancient-close", lat=28.6100, lon=77.2100)   # closest
-        _station(db, "fresh-far", lat=28.6200, lon=77.2200)       # ~1.5 km away
+        # Unique area far from fixture stations: no cross-test interference.
+        _station(db, "ancient-close", lat=26.0100, lon=76.0100)   # closest
+        _station(db, "fresh-far", lat=26.0200, lon=76.0200)       # ~1.5 km away
         _reading(db, "ancient-close", timedelta(days=800))
         _reading(db, "fresh-far", timedelta(minutes=30))
         db.commit()
-        ctx = build_air_context(db, lat=28.61, lon=77.21)
+        ctx = build_air_context(db, lat=26.01, lon=76.01)
         assert ctx.station.id == "fresh-far"
         assert ctx.status == "Reliable"
     finally:

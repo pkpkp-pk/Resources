@@ -60,6 +60,7 @@ function AnswerMessage({ message, language }) {
         <DataStatusBadge dataStatus={answer.data_status} />
         <p className="meta-text">{t('assistant.answerTime')}: {formatDateTime(timestamp, language) || t('common.notAvailable')}</p>
       </div>
+      <p className="mt-3 text-xs leading-5 text-slate-600">{t('notice.notMedical')}</p>
     </article>
   );
 }

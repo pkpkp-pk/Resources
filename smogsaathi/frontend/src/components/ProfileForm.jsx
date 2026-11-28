@@ -79,7 +79,7 @@ export default function ProfileForm({ value, onChange, idPrefix = 'profile', onL
               </div>
               <div>
                 <label className="field-label" htmlFor={`${idPrefix}-commute-duration`}>{t('profile.commuteDuration')}</label>
-                <input id={`${idPrefix}-commute-duration`} className="field-input" type="number" inputMode="numeric" min="0" max="1440" required value={routine.commute_duration_minutes ?? ''} onChange={(event) => updateRoutine('commute_duration_minutes', event.target.value)} />
+                <input id={`${idPrefix}-commute-duration`} className="field-input" type="number" inputMode="numeric" min="5" max="240" required value={routine.commute_duration_minutes ?? ''} onChange={(event) => updateRoutine('commute_duration_minutes', event.target.value)} />
               </div>
             </div>
             <div>
@@ -90,7 +90,7 @@ export default function ProfileForm({ value, onChange, idPrefix = 'profile', onL
             </div>
             <div>
               <label className="field-label" htmlFor={`${idPrefix}-work`}>{t('profile.workArea')} <span className="font-normal text-slate-600">({t('common.optional')})</span></label>
-              <input id={`${idPrefix}-work`} className="field-input" type="text" maxLength={160} value={routine.work_area || ''} placeholder={t('profile.workAreaPlaceholder')} onChange={(event) => updateRoutine('work_area', event.target.value)} />
+              <input id={`${idPrefix}-work`} className="field-input" type="text" maxLength={128} value={routine.work_area || ''} placeholder={t('profile.workAreaPlaceholder')} onChange={(event) => updateRoutine('work_area', event.target.value)} />
             </div>
             <div className="rounded-xl bg-slate-50 p-4">
               <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold text-slate-800">
@@ -116,7 +116,7 @@ export default function ProfileForm({ value, onChange, idPrefix = 'profile', onL
                   </div>
                   <div>
                     <label className="field-label" htmlFor={`${idPrefix}-activity-duration`}>{t('profile.outdoorDuration')}</label>
-                    <input id={`${idPrefix}-activity-duration`} className="field-input" type="number" inputMode="numeric" min="0" max="1440" required value={routine.outdoor_activity.duration_minutes ?? ''} onChange={(event) => updateOutdoor('duration_minutes', event.target.value)} />
+                    <input id={`${idPrefix}-activity-duration`} className="field-input" type="number" inputMode="numeric" min="5" max="300" required value={routine.outdoor_activity.duration_minutes ?? ''} onChange={(event) => updateOutdoor('duration_minutes', event.target.value)} />
                   </div>
                 </div>
               )}

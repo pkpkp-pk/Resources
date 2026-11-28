@@ -9,6 +9,7 @@ export default function ConsentDetails({ showNote = true }) {
     'onboarding.consentPurifier',
     'onboarding.consentSensitivity',
     'onboarding.consentLanguage',
+    'onboarding.consentHistory',
   ];
 
   return (

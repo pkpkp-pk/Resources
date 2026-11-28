@@ -3,6 +3,7 @@
 Fallback only — used when an official AQI value is missing. Results computed
 here must always be labelled "computed". Pure functions; no AI involved.
 """
+from decimal import Decimal, ROUND_HALF_UP
 
 CATEGORIES = ["Good", "Satisfactory", "Moderate", "Poor", "Very Poor", "Severe"]
 
@@ -29,10 +30,21 @@ BREAKPOINTS: dict[str, list[tuple[float, float, int, int]]] = {
 
 
 def sub_index(pollutant: str, concentration: float) -> float | None:
-    """Linear interpolation of one pollutant's sub-index."""
+    """Linear interpolation of one pollutant's sub-index.
+
+    CPCB prescribes concentration rounding before breakpoint lookup: integer
+    for PM2.5/PM10/NO2/SO2/O3, one decimal for CO. This also closes the
+    integer-band gaps (e.g. PM2.5 = 30.5 would otherwise match no band).
+    """
     bands = BREAKPOINTS.get(pollutant)
     if bands is None or concentration is None or concentration < 0:
         return None
+    if concentration != concentration or concentration in (float("inf"), float("-inf")):
+        return None  # NaN / infinity are not measurements
+    if pollutant == "co":
+        concentration = float(Decimal(str(concentration)).quantize(Decimal("0.1"), ROUND_HALF_UP))
+    else:
+        concentration = float(Decimal(str(concentration)).quantize(Decimal("1"), ROUND_HALF_UP))
     for c_lo, c_hi, i_lo, i_hi in bands:
         if c_lo <= concentration <= c_hi:
             if c_hi == c_lo:

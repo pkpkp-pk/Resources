@@ -6,7 +6,9 @@ from sqlalchemy.orm import Session
 
 from ..aqi import LABELS
 from ..config import settings
-from ..context import build_air_context, get_user_profile, iso, rule_context
+from ..context import (AirContext, build_air_context, get_user_profile, iso,
+                       rule_context, rule_context_snapshot)
+from ..corpus import retrieve
 from ..db import get_db
 from ..errors import api_error, sources_payload
 from ..gemini import explain, is_medical_question, sanitise_question
@@ -37,23 +39,29 @@ def ask(body: AskRequest, request: Request,
     user, profile = get_user_profile(db, x_client_id)
     language = body.language or (user.language if user else "en")
     question = sanitise_question(body.question)
+
+    if is_medical_question(question):
+        # FR-034: fixed professional-care redirect, no model call. Handled
+        # before location resolution — emergencies never get location_required.
+        answer = line("assistant.medical_redirect", language)
+        db.add(RecommendationLog(user_id=x_client_id, kind="assistant",
+                                 context_snapshot={"question": question},
+                                 rule_ids=[], ai_text=answer, explanation_source="template",
+                                 data_timestamps={"reading": None}))
+        db.commit()
+        return {"answer": answer, "sources": [], "passages": [],
+                "data_status": AirContext().data_status(), "as_of": None,
+                "explanation_source": "template"}
+
     lat, lon = resolve_location(body.lat, body.lon, profile)
     air = build_air_context(db, lat, lon)
     observed = iso(air.reading.observed_at) if air.reading else None
 
-    if is_medical_question(question):
-        # FR-034: fixed redirect, no model call.
-        answer = line("assistant.medical_redirect", language)
-        db.add(RecommendationLog(user_id=x_client_id, kind="assistant",
-                                 context_snapshot={**air.snapshot(), "question": question},
-                                 rule_ids=[], ai_text=answer, explanation_source="template",
-                                 data_timestamps={"reading": observed}))
-        db.commit()
-        return {"answer": answer, "sources": [], "data_status": air.data_status(),
-                "as_of": observed, "explanation_source": "template"}
-
     activities = {"outdoor_exercise"} if EXERCISE.search(question) else set()
-    matched = evaluate(active_rules(db), rule_context(air, profile, activities))
+    rc = rule_context(air, profile, activities)
+    matched = evaluate(active_rules(db), rc)
+    # FR-033 / SRS 8.5: retrieved curated passages ground the answer (RAG).
+    passages = retrieve(question)
 
     if air.status == "Unavailable":
         template = rule_text("rec.data_unavailable", language)["detail"]
@@ -70,6 +78,7 @@ def ask(body: AskRequest, request: Request,
     payload = {"context": air.snapshot(), "question": question,
                "recommendations": [{"rule_id": r.rule_id, "action_code": r.action_code,
                                     **rule_text(r.text_key, language)} for r in matched],
+               "retrieved_passages": passages,
                "rule_ids": [r.rule_id for r in matched], "template_text": template}
     answer, source, cited = explain(payload, question=question, language=language)
     if source == "gemini" and air.status != "Reliable":
@@ -80,7 +89,9 @@ def ask(body: AskRequest, request: Request,
             answer = prefix + answer
 
     db.add(RecommendationLog(user_id=x_client_id, kind="assistant",
-                             context_snapshot={**air.snapshot(), "question": question},
+                             context_snapshot={**air.snapshot(), "question": question,
+                                               "rule_inputs": rule_context_snapshot(rc),
+                                               "passage_ids": [p["passage_id"] for p in passages]},
                              rule_ids=[f"{r.rule_id}@v{r.version}" for r in matched],
                              ai_text=answer, explanation_source=source,
                              data_timestamps={"reading": observed}))
@@ -88,5 +99,5 @@ def ask(body: AskRequest, request: Request,
     sources = sources_payload(matched)
     if cited:
         sources = [s for s in sources if s["rule_id"] in cited]
-    return {"answer": answer, "sources": sources, "data_status": air.data_status(),
-            "as_of": observed, "explanation_source": source}
+    return {"answer": answer, "sources": sources, "passages": passages,
+            "data_status": air.data_status(), "as_of": observed, "explanation_source": source}

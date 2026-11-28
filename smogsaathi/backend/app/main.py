@@ -1,4 +1,5 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -18,6 +19,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if os.environ.get("VERCEL") and settings.admin_token == "dev-admin":
+        # NFR-008: the known development credential must never protect a
+        # production deployment. Set SMOG_ADMIN_TOKEN to a strong secret.
+        raise RuntimeError("SMOG_ADMIN_TOKEN is still the development default; "
+                           "set a strong secret before deploying to production.")
     Base.metadata.create_all(engine)
     db = SessionLocal()
     try:

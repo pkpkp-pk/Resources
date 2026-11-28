@@ -41,7 +41,7 @@ TEXT: dict[str, dict[str, dict[str, str]]] = {
         "en": {"title": "Time your ventilation",
                "detail": "Keep windows closed while outdoor air is poor or worse; ventilate when outdoor AQI improves. Consider indoor sources like cooking smoke before sealing rooms."},
         "hi": {"title": "हवादारी का समय चुनें",
-               "detail": "बाहरी हवा खराब होने तक खिड़कियाँ बंद रखें; AQI सुधरने पर हवादारी करें। कमरे बंद करने से पहले खाना पकाने के धुएँ जैसे अंदरूनी स्रोत देखें।"},
+               "detail": "जब तक बाहरी हवा खराब है, खिड़कियाँ बंद रखें; AQI सुधरने पर हवादारी करें। कमरे बंद करने से पहले खाना पकाने के धुएँ जैसे अंदरूनी स्रोत देखें।"},
     },
     "rec.purifier_on": {
         "en": {"title": "Run your air purifier",
@@ -94,6 +94,34 @@ TEXT: dict[str, dict[str, dict[str, str]]] = {
     "plan.alt_enclosed": {
         "en": "Use enclosed transport (metro/bus/car, windows closed) for this trip.",
         "hi": "इस यात्रा के लिए बंद वाहन (मेट्रो/बस/कार, खिड़कियाँ बंद) चुनें।",
+    },
+    "plan.sleep": {
+        "en": "Sleep",
+        "hi": "नींद",
+    },
+    "plan.morning": {
+        "en": "Morning routine",
+        "hi": "सुबह की दिनचर्या",
+    },
+    "plan.work": {
+        "en": "Work / study",
+        "hi": "काम / पढ़ाई",
+    },
+    "plan.commute": {
+        "en": "Commute ({mode})",
+        "hi": "आवागमन ({mode})",
+    },
+    "plan.return_commute": {
+        "en": "Return commute ({mode})",
+        "hi": "वापसी आवागमन ({mode})",
+    },
+    "plan.outdoor": {
+        "en": "Outdoor {type}",
+        "hi": "बाहरी गतिविधि {type}",
+    },
+    "plan.free": {
+        "en": "Free / flexible",
+        "hi": "खाली / लचीला समय",
     },
     "plan.assumption": {
         "en": "Plan uses the current reading for all hours; no forecast is applied.",

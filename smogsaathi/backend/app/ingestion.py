@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import SessionLocal
-from .models import IngestionRun, Reading, Station, WeatherObs
+from .models import IngestionRun, Reading, RecommendationLog, Station, WeatherObs
 
 log = logging.getLogger("smogsaathi.ingestion")
 FIXTURE_PATH = Path(__file__).parent / "data" / "fixture_delhi.json"
@@ -119,8 +119,7 @@ class OpenAQProvider:
         # v3 /latest results carry only sensorsId + value + datetime; parameter
         # metadata (name, units) comes from the location's sensor list.
         sensors = {s.get("id"): (s.get("parameter") or {}) for s in loc.get("sensors", [])}
-        values: dict[str, float | None] = {p: None for p in OPENAQ_PARAMETERS}
-        observed: datetime | None = None
+        samples: dict[str, tuple[float, datetime]] = {}
         for result in latest.get("results", []):
             param = sensors.get(result.get("sensorsId")) or {}
             name = param.get("name")
@@ -133,15 +132,23 @@ class OpenAQProvider:
                     continue  # never guess unit conversions
             elif units not in MASS_UNITS:
                 continue
-            values[name] = float(value)
             date = ((result.get("datetime") or result.get("date") or {}).get("utc"))
-            if date:
-                observed = datetime.fromisoformat(date.replace("Z", "+00:00"))
-        if not observed or all(v is None for v in values.values()):
+            if not date:
+                continue  # a value without its own timestamp is never relabelled
+            ts = datetime.fromisoformat(date.replace("Z", "+00:00"))
+            samples[name] = (float(value), ts)
+        if not samples:
             return False  # nothing usable; keep cached data, never invent values
+        # Pollutants observed at different times must not share one timestamp:
+        # observed_at = newest sample; only same-cycle values (within 1 h) are
+        # stored under it. Older values are excluded, never re-dated.
+        observed = max(ts for _, ts in samples.values())
+        current = {p: v for p, (v, ts) in samples.items()
+                   if observed - ts <= timedelta(hours=1)}
         cutoff = datetime.now(timezone.utc) - timedelta(hours=settings.max_reading_age_hours)
         if observed < cutoff:
             return False  # ancient station history is not current air quality
+        values = {p: current.get(p) for p in OPENAQ_PARAMETERS}
         db.add(Reading(station_id=station.id, observed_at=observed,
                        ingested_at=datetime.now(timezone.utc), **values,
                        aqi=None, source="openaq", raw_payload=latest))
@@ -184,6 +191,9 @@ def ingest_once() -> None:
         # DR-003: raw upstream payloads retained 30 days, then deleted.
         cutoff = datetime.now(timezone.utc) - timedelta(days=30)
         db.query(Reading).filter(Reading.ingested_at < cutoff).update({"raw_payload": None})
+        # NFR-012: question/recommendation logs retained at most 90 days.
+        log_cutoff = datetime.now(timezone.utc) - timedelta(days=90)
+        db.query(RecommendationLog).filter(RecommendationLog.created_at < log_cutoff).delete()
         db.commit()
         log.info("ingestion ok=%d failed=%d", ok, failed)
     except Exception as exc:  # upstream fully down: cached readings remain

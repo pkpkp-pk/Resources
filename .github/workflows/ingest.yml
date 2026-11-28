@@ -1,0 +1,20 @@
+name: scheduled-ingestion
+# 15-minute ingestion (NFR-004) without a paid Vercel cron plan.
+# Setup: repository secret CRON_SECRET (same value as Vercel env CRON_SECRET)
+# and repository variable APP_URL (e.g. https://resources-one-kappa.vercel.app).
+# Note: GitHub may delay scheduled runs a few minutes under load and disables
+# them after 60 days of repository inactivity.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger ingestion
+        run: |
+          curl -fsS --max-time 300 \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "${{ vars.APP_URL }}/v1/admin/cron/ingest"

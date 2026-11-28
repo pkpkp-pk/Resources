@@ -17,6 +17,7 @@ def test_vercel_serverless_entrypoint():
     for key in list(env):
         if key.startswith("SMOG_"):
             del env[key]
+    env["SMOG_ADMIN_TOKEN"] = "test-production-token"  # after the SMOG_ purge
     script = """
 import json
 import tempfile

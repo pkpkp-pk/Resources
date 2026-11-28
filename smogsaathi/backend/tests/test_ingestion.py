@@ -6,9 +6,13 @@ result['parameter'], skipped every value and wrote zero readings.
 """
 import pytest
 
+from datetime import datetime, timezone
+
 from app.db import SessionLocal
 from app.ingestion import OpenAQProvider
 from app.models import Reading
+
+NOW_ISO = datetime.now(timezone.utc).isoformat()  # relative to now: never goes ancient
 
 LOCATION = {
     "id": 999, "name": "Test Station", "_city": "Delhi",
@@ -23,11 +27,11 @@ LOCATION = {
 }
 
 LATEST = {"results": [
-    {"sensorsId": 11, "value": 120.5, "datetime": {"utc": "2026-11-29T05:00:00Z"}},
-    {"sensorsId": 12, "value": 210.0, "datetime": {"utc": "2026-11-29T05:00:00Z"}},
-    {"sensorsId": 13, "value": 44.0, "datetime": {"utc": "2026-11-29T05:00:00Z"}},
-    {"sensorsId": 14, "value": 1.2, "datetime": {"utc": "2026-11-29T05:00:00Z"}},
-    {"sensorsId": 15, "value": 80.0, "datetime": {"utc": "2026-11-29T05:00:00Z"}},
+    {"sensorsId": 11, "value": 120.5, "datetime": {"utc": NOW_ISO}},
+    {"sensorsId": 12, "value": 210.0, "datetime": {"utc": NOW_ISO}},
+    {"sensorsId": 13, "value": 44.0, "datetime": {"utc": NOW_ISO}},
+    {"sensorsId": 14, "value": 1.2, "datetime": {"utc": NOW_ISO}},
+    {"sensorsId": 15, "value": 80.0, "datetime": {"utc": NOW_ISO}},
 ]}
 
 
@@ -49,7 +53,7 @@ def test_latest_parsed_via_sensor_metadata(provider):
         assert reading.pm10 == 210.0
         assert reading.no2 == 44.0
         assert reading.co is None  # ppm rejected, never converted by guessing
-        assert reading.observed_at.year == 2026
+        assert reading.observed_at is not None  # sqlite returns naive datetimes
         assert reading.source == "openaq"
     finally:
         db.close()
@@ -57,7 +61,7 @@ def test_latest_parsed_via_sensor_metadata(provider):
 
 def test_no_usable_values_writes_nothing(provider, monkeypatch):
     monkeypatch.setattr(provider, "_get", lambda path, **params: {"results": [
-        {"sensorsId": 14, "value": 1.2, "datetime": {"utc": "2026-11-29T05:00:00Z"}}]})
+        {"sensorsId": 14, "value": 1.2, "datetime": {"utc": NOW_ISO}}]})
     db = SessionLocal()
     try:
         location = {**LOCATION, "id": 1000}

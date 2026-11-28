@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.orm import Session
 
 from ..aqi import LABELS
-from ..context import build_air_context, get_user_profile, iso, rule_context
+from ..context import (build_air_context, get_user_profile, iso, rule_context,
+                       rule_context_snapshot)
 from ..db import get_db
 from ..errors import api_error, recommendations_payload
 from ..gemini import explain
@@ -44,9 +45,10 @@ def today(lat: float | None = Query(None), lon: float | None = Query(None),
     lat, lon = resolve_location(lat, lon, profile)
     language = lang or (user.language if user else "en")
     air = build_air_context(db, lat, lon)
-    matched = evaluate(active_rules(db), rule_context(air, profile))
+    rc = rule_context(air, profile)
+    matched = evaluate(active_rules(db), rc)
     observed = iso(air.reading.observed_at) if air.reading else None
-    recommendations = recommendations_payload(matched, language, observed)
+    recommendations = recommendations_payload(matched, language, observed, air=air)
 
     if air.status == "Unavailable":
         detected = line("detected.unavailable", language)
@@ -60,7 +62,8 @@ def today(lat: float | None = Query(None), lon: float | None = Query(None),
     explanation, source, _ = explain(payload, question=None, language=language)
 
     db.add(RecommendationLog(
-        user_id=x_client_id, kind="insights", context_snapshot=air.snapshot(),
+        user_id=x_client_id, kind="insights",
+        context_snapshot={**air.snapshot(), "rule_inputs": rule_context_snapshot(rc)},
         rule_ids=[f"{r.rule_id}@v{r.version}" for r in matched], ai_text=explanation,
         explanation_source=source,
         data_timestamps={"reading": observed,
