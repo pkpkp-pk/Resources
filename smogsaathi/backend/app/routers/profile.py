@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, Field
@@ -24,8 +24,7 @@ class Routine(BaseModel):
     sleep_time: str = Field(pattern=TIME)
     commute_start: str | None = Field(None, pattern=TIME)
     commute_duration_minutes: int = Field(default=40, ge=5, le=240)
-    travel_mode: str = Field(default="car",
-                             pattern="^(car|bus|metro|two_wheeler|walk|cycle)$")
+    travel_mode: str = Field(default="car", pattern="^(car|bus|metro|two_wheeler|walk|cycle)$")
     outdoor_activity: OutdoorActivity | None = None
     work_area: str | None = Field(None, max_length=128)
 
@@ -47,18 +46,23 @@ class ProfileIn(BaseModel):
 
 
 def profile_public(user: User, profile: Profile | None) -> dict:
-    return {"language": user.language,
-            "consent_at": user.consent_at.isoformat() if user.consent_at else None,
-            "location": profile.location if profile else None,
-            "routine": profile.routine if profile else None,
-            "purifier_flag": profile.purifier_flag if profile else False,
-            "sensitivity_flags": profile.sensitivity_flags if profile else [],
-            "travel_mode": profile.travel_mode if profile else None}
+    """Serialize a user and profile without internal database fields."""
+    return {
+        "language": user.language,
+        "consent_at": user.consent_at.isoformat() if user.consent_at else None,
+        "location": profile.location if profile else None,
+        "routine": profile.routine if profile else None,
+        "purifier_flag": profile.purifier_flag if profile else False,
+        "sensitivity_flags": profile.sensitivity_flags if profile else [],
+        "travel_mode": profile.travel_mode if profile else None,
+    }
 
 
 @router.get("/profile")
-def get_profile(x_client_id: str | None = Header(None, alias="X-Client-Id"),
-                db: Session = Depends(get_db)):
+def get_profile(
+    x_client_id: str | None = Header(None, alias="X-Client-Id"), db: Session = Depends(get_db)
+) -> dict:
+    """Return the stored client profile or raise profile_not_found."""
     user = db.get(User, x_client_id) if x_client_id else None
     if not user or not user.profile:
         raise api_error(404, "profile_not_found", "No profile for this client yet.")
@@ -66,9 +70,12 @@ def get_profile(x_client_id: str | None = Header(None, alias="X-Client-Id"),
 
 
 @router.put("/profile")
-def put_profile(body: ProfileIn,
-                x_client_id: str | None = Header(None, alias="X-Client-Id"),
-                db: Session = Depends(get_db)):
+def put_profile(
+    body: ProfileIn,
+    x_client_id: str | None = Header(None, alias="X-Client-Id"),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Create or update consented profile, preferences, and coarse location."""
     if not x_client_id:
         raise api_error(400, "client_id_required", "Send the X-Client-Id header.")
     user = db.get(User, x_client_id)
@@ -77,9 +84,10 @@ def put_profile(body: ProfileIn,
         db.add(user)
     if not user.consent_at:
         if not body.consent_given:
-            raise api_error(400, "consent_required",
-                            "Consent is required before storing profile data (FR-003).")
-        user.consent_at = datetime.now(timezone.utc)
+            raise api_error(
+                400, "consent_required", "Consent is required before storing profile data (FR-003)."
+            )
+        user.consent_at = datetime.now(UTC)
     user.language = body.language
     profile = user.profile
     if not profile:
@@ -87,36 +95,56 @@ def put_profile(body: ProfileIn,
         db.add(profile)
     profile.routine = body.routine.model_dump() if body.routine else None
     profile.purifier_flag = body.purifier_flag
-    profile.sensitivity_flags = [f for f in body.sensitivity_flags
-                                 if f in {"children", "older_adults", "respiratory"}]
+    profile.sensitivity_flags = [
+        f for f in body.sensitivity_flags if f in {"children", "older_adults", "respiratory"}
+    ]
     profile.travel_mode = body.travel_mode
     if body.location:
         # DR-008: coarse location only — round to 2 decimals (~1 km).
-        profile.location = {"lat": round(body.location.lat, 2), "lon": round(body.location.lon, 2),
-                            "label": body.location.label}
+        profile.location = {
+            "lat": round(body.location.lat, 2),
+            "lon": round(body.location.lon, 2),
+            "label": body.location.label,
+        }
     db.commit()
     return profile_public(user, profile)
 
 
 @router.get("/me/export")
-def export_me(x_client_id: str | None = Header(None, alias="X-Client-Id"),
-              db: Session = Depends(get_db)):
+def export_me(
+    x_client_id: str | None = Header(None, alias="X-Client-Id"), db: Session = Depends(get_db)
+) -> dict:
+    """Export the client's profile and recommendation history as JSON-compatible data."""
     user = db.get(User, x_client_id) if x_client_id else None
     if not user:
         raise api_error(404, "profile_not_found", "No data for this client.")
     logs = db.query(RecommendationLog).filter_by(user_id=user.id).all()
-    return {"user": {"id": user.id, "language": user.language,
-                     "created_at": user.created_at.isoformat(),
-                     "consent_at": user.consent_at.isoformat() if user.consent_at else None},
-            "profile": profile_public(user, user.profile),
-            "recommendation_log": [{"kind": l.kind, "context_snapshot": l.context_snapshot,
-                                    "rule_ids": l.rule_ids, "text": l.ai_text,
-                                    "created_at": l.created_at.isoformat()} for l in logs]}
+    return {
+        "user": {
+            "id": user.id,
+            "language": user.language,
+            "created_at": user.created_at.isoformat(),
+            "consent_at": user.consent_at.isoformat() if user.consent_at else None,
+        },
+        "profile": profile_public(user, user.profile),
+        "recommendation_log": [
+            {
+                "kind": entry.kind,
+                "context_snapshot": entry.context_snapshot,
+                "rule_ids": entry.rule_ids,
+                "text": entry.ai_text,
+                "created_at": entry.created_at.isoformat(),
+            }
+            for entry in logs
+        ],
+    }
 
 
 @router.delete("/me")
-def delete_me(x_client_id: str | None = Header(None, alias="X-Client-Id"),
-              db: Session = Depends(get_db)):
+def delete_me(
+    x_client_id: str | None = Header(None, alias="X-Client-Id"), db: Session = Depends(get_db)
+) -> dict:
+    """Delete the client's history, profile, and user record."""
     user = db.get(User, x_client_id) if x_client_id else None
     if not user:
         raise api_error(404, "profile_not_found", "No data for this client.")

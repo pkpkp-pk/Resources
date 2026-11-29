@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -7,7 +7,8 @@ from .db import Base
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    """Return the current timezone-aware UTC datetime for database defaults."""
+    return datetime.now(UTC)
 
 
 class Station(Base):
@@ -56,6 +57,7 @@ class WeatherObs(Base):
 
 class GuidanceRule(Base):
     """Append-only, versioned rules (DR-005). Never update rows in place."""
+
     __tablename__ = "guidance_rule"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     rule_id: Mapped[str] = mapped_column(String(64), index=True)

@@ -1,10 +1,12 @@
 import logging
 import os
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from .config import settings
 from .db import Base, SessionLocal, engine
@@ -18,12 +20,15 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Initialize storage and rules; own fixture loading and scheduler lifetime."""
     if os.environ.get("VERCEL") and settings.admin_token == "dev-admin":
         # NFR-008: the known development credential must never protect a
         # production deployment. Set SMOG_ADMIN_TOKEN to a strong secret.
-        raise RuntimeError("SMOG_ADMIN_TOKEN is still the development default; "
-                           "set a strong secret before deploying to production.")
+        raise RuntimeError(
+            "SMOG_ADMIN_TOKEN is still the development default; "
+            "set a strong secret before deploying to production."
+        )
     Base.metadata.create_all(engine)
     db = SessionLocal()
     try:
@@ -42,24 +47,37 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="SmogSaathi API", version="1.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list,
-                   allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 for module in (air, insights, assistant, profile, plan, admin, geo):
     app.include_router(module.router)
 
 
 @app.exception_handler(HTTPException)
-async def http_exception_handler(request: Request, exc: HTTPException):
+async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+    """Render HTTP exceptions in the standard API error envelope."""
     return error_response(exc.status_code, exc.detail)
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_handler(request: Request, exc: RequestValidationError):
-    return error_response(422, {"code": "validation_error", "message": str(exc.errors()),
-                                "retry_hint": "Fix the request body and retry."})
+async def validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Render request validation failures as a 422 API error envelope."""
+    return error_response(
+        422,
+        {
+            "code": "validation_error",
+            "message": str(exc.errors()),
+            "retry_hint": "Fix the request body and retry.",
+        },
+    )
 
 
 @app.get("/healthz")
-def healthz():
+def healthz() -> dict[str, bool]:
+    """Return a lightweight process-liveness response."""
     return {"ok": True}

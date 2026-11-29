@@ -3,7 +3,9 @@
 Fallback only — used when an official AQI value is missing. Results computed
 here must always be labelled "computed". Pure functions; no AI involved.
 """
-from decimal import Decimal, ROUND_HALF_UP
+
+from collections.abc import Mapping
+from decimal import ROUND_HALF_UP, Decimal
 
 CATEGORIES = ["Good", "Satisfactory", "Moderate", "Poor", "Very Poor", "Severe"]
 
@@ -14,18 +16,54 @@ LABELS = {"pm25": "PM2.5", "pm10": "PM10", "no2": "NO2", "so2": "SO2", "co": "CO
 # Final bands are open-ended in the CPCB table; concentrations above the last
 # listed breakpoint are clamped to the 401-500 band ceiling.
 BREAKPOINTS: dict[str, list[tuple[float, float, int, int]]] = {
-    "pm25": [(0, 30, 0, 50), (31, 60, 51, 100), (61, 90, 101, 200),
-             (91, 120, 201, 300), (121, 250, 301, 400), (251, 500, 401, 500)],
-    "pm10": [(0, 50, 0, 50), (51, 100, 51, 100), (101, 250, 101, 200),
-             (251, 350, 201, 300), (351, 430, 301, 400), (431, 1000, 401, 500)],
-    "no2": [(0, 40, 0, 50), (41, 80, 51, 100), (81, 180, 101, 200),
-            (181, 280, 201, 300), (281, 400, 301, 400), (401, 1000, 401, 500)],
-    "so2": [(0, 40, 0, 50), (41, 80, 51, 100), (81, 380, 101, 200),
-            (381, 800, 201, 300), (801, 1600, 301, 400), (1601, 2000, 401, 500)],
-    "co": [(0, 1.0, 0, 50), (1.1, 2.0, 51, 100), (2.1, 10, 101, 200),
-           (10.1, 17, 201, 300), (17.1, 34, 301, 400), (34.1, 50, 401, 500)],
-    "o3": [(0, 50, 0, 50), (51, 100, 51, 100), (101, 168, 101, 200),
-           (169, 208, 201, 300), (209, 748, 301, 400), (749, 1000, 401, 500)],
+    "pm25": [
+        (0, 30, 0, 50),
+        (31, 60, 51, 100),
+        (61, 90, 101, 200),
+        (91, 120, 201, 300),
+        (121, 250, 301, 400),
+        (251, 500, 401, 500),
+    ],
+    "pm10": [
+        (0, 50, 0, 50),
+        (51, 100, 51, 100),
+        (101, 250, 101, 200),
+        (251, 350, 201, 300),
+        (351, 430, 301, 400),
+        (431, 1000, 401, 500),
+    ],
+    "no2": [
+        (0, 40, 0, 50),
+        (41, 80, 51, 100),
+        (81, 180, 101, 200),
+        (181, 280, 201, 300),
+        (281, 400, 301, 400),
+        (401, 1000, 401, 500),
+    ],
+    "so2": [
+        (0, 40, 0, 50),
+        (41, 80, 51, 100),
+        (81, 380, 101, 200),
+        (381, 800, 201, 300),
+        (801, 1600, 301, 400),
+        (1601, 2000, 401, 500),
+    ],
+    "co": [
+        (0, 1.0, 0, 50),
+        (1.1, 2.0, 51, 100),
+        (2.1, 10, 101, 200),
+        (10.1, 17, 201, 300),
+        (17.1, 34, 301, 400),
+        (34.1, 50, 401, 500),
+    ],
+    "o3": [
+        (0, 50, 0, 50),
+        (51, 100, 51, 100),
+        (101, 168, 101, 200),
+        (169, 208, 201, 300),
+        (209, 748, 301, 400),
+        (749, 1000, 401, 500),
+    ],
 }
 
 
@@ -55,6 +93,7 @@ def sub_index(pollutant: str, concentration: float) -> float | None:
 
 
 def category_for(aqi: float) -> str:
+    """Map a rounded AQI to its CPCB category."""
     if aqi <= 50:
         return CATEGORIES[0]
     if aqi <= 100:
@@ -68,17 +107,27 @@ def category_for(aqi: float) -> str:
     return CATEGORIES[5]
 
 
-def compute_aqi(pollutants: dict[str, float | None]) -> dict | None:
+def compute_aqi(pollutants: Mapping[str, float | None]) -> dict | None:
     """Compute AQI as max sub-index. Returns None when no usable pollutant.
 
     Minimum-data rule (SRS 8.1): at least 3 pollutants including PM2.5 or PM10
     is enforced by the reliability layer; this function computes what it can.
+    Only the dominant sub-index is rounded to the final integer AQI.
     """
-    indices = {p: sub_index(p, c) for p, c in pollutants.items() if c is not None}
-    indices = {p: i for p, i in indices.items() if i is not None}
+    indices: dict[str, float] = {}
+    for pollutant, concentration in pollutants.items():
+        if concentration is None:
+            continue
+        index = sub_index(pollutant, concentration)
+        if index is not None:
+            indices[pollutant] = index
     if not indices:
         return None
-    dominant = max(indices, key=indices.get)
+    dominant = max(indices, key=lambda pollutant: indices[pollutant])
     aqi = round(indices[dominant])
-    return {"aqi": aqi, "aqi_category": category_for(aqi), "dominant_pollutant": dominant,
-            "aqi_origin": "computed"}
+    return {
+        "aqi": aqi,
+        "aqi_category": category_for(aqi),
+        "dominant_pollutant": dominant,
+        "aqi_origin": "computed",
+    }

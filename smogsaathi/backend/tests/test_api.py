@@ -1,7 +1,5 @@
 import uuid
 
-import pytest
-
 from app import ratelimit
 from app.config import settings
 
@@ -67,8 +65,9 @@ def test_insights_hindi(client):
 
 
 def test_assistant_jogging_question(client):
-    response = client.post("/v1/assistant/ask",
-                           json={"question": "Is it safe to go jogging now?", **ANAND_VIHAR})
+    response = client.post(
+        "/v1/assistant/ask", json={"question": "Is it safe to go jogging now?", **ANAND_VIHAR}
+    )
     data = response.json()
     assert response.status_code == 200
     assert "indoors" in data["answer"]
@@ -77,9 +76,14 @@ def test_assistant_jogging_question(client):
 
 
 def test_assistant_hinglish_jogging_question(client):
-    response = client.post("/v1/assistant/ask",
-                           json={"question": "Kal subah jogging karna safe rahega? दौड़ सुरक्षित है?",
-                                 "language": "hi", **ANAND_VIHAR})
+    response = client.post(
+        "/v1/assistant/ask",
+        json={
+            "question": "Kal subah jogging karna safe rahega? दौड़ सुरक्षित है?",
+            "language": "hi",
+            **ANAND_VIHAR,
+        },
+    )
     data = response.json()
     assert response.status_code == 200
     assert any(s["rule_id"] == "OUTDOOR_EXERCISE_VERY_POOR" for s in data["sources"])
@@ -87,17 +91,19 @@ def test_assistant_hinglish_jogging_question(client):
 
 
 def test_assistant_medical_redirect(client):
-    response = client.post("/v1/assistant/ask",
-                           json={"question": "Which medication dosage should I take for asthma?",
-                                 **ANAND_VIHAR})
+    response = client.post(
+        "/v1/assistant/ask",
+        json={"question": "Which medication dosage should I take for asthma?", **ANAND_VIHAR},
+    )
     data = response.json()
     assert "cannot help with diagnosis" in data["answer"]
     assert data["sources"] == []
 
 
 def test_assistant_delayed_data_disclosed_first(client):
-    response = client.post("/v1/assistant/ask",
-                           json={"question": "Should I open the windows?", **GURUGRAM})
+    response = client.post(
+        "/v1/assistant/ask", json={"question": "Should I open the windows?", **GURUGRAM}
+    )
     data = response.json()
     assert data["data_status"]["status"] == "Delayed"
     assert data["answer"].startswith("Note: the air-quality data is Delayed")
@@ -105,23 +111,34 @@ def test_assistant_delayed_data_disclosed_first(client):
 
 def test_profile_consent_required(client):
     cid = str(uuid.uuid4())
-    response = client.put("/v1/profile", headers={"X-Client-Id": cid},
-                          json={"language": "en", "consent_given": False})
+    response = client.put(
+        "/v1/profile", headers={"X-Client-Id": cid}, json={"language": "en", "consent_given": False}
+    )
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "consent_required"
 
 
-ROUTINE = {"wake_time": "06:30", "sleep_time": "23:00", "commute_start": "08:30",
-           "commute_duration_minutes": 40, "travel_mode": "walk",
-           "outdoor_activity": {"type": "run", "time": "07:00", "duration_minutes": 30}}
+ROUTINE = {
+    "wake_time": "06:30",
+    "sleep_time": "23:00",
+    "commute_start": "08:30",
+    "commute_duration_minutes": 40,
+    "travel_mode": "walk",
+    "outdoor_activity": {"type": "run", "time": "07:00", "duration_minutes": 30},
+}
 
 
 def test_profile_plan_export_delete_journey(client):
     cid = str(uuid.uuid4())
     headers = {"X-Client-Id": cid}
-    body = {"language": "en", "consent_given": True, "routine": ROUTINE,
-            "location": {**ANAND_VIHAR, "label": "Anand Vihar"}, "purifier_flag": True,
-            "sensitivity_flags": ["children"]}
+    body = {
+        "language": "en",
+        "consent_given": True,
+        "routine": ROUTINE,
+        "location": {**ANAND_VIHAR, "label": "Anand Vihar"},
+        "purifier_flag": True,
+        "sensitivity_flags": ["children"],
+    }
     saved = client.put("/v1/profile", headers=headers, json=body)
     assert saved.status_code == 200
     assert saved.json()["consent_at"]
@@ -145,8 +162,9 @@ def test_profile_plan_export_delete_journey(client):
 def test_plan_requires_routine(client):
     cid = str(uuid.uuid4())
     headers = {"X-Client-Id": cid}
-    client.put("/v1/profile", headers=headers,
-               json={"consent_given": True, "location": ANAND_VIHAR})
+    client.put(
+        "/v1/profile", headers=headers, json={"consent_given": True, "location": ANAND_VIHAR}
+    )
     response = client.get("/v1/plan/today", headers=headers)
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "routine_required"
@@ -166,8 +184,10 @@ def test_assistant_rate_limit(client, monkeypatch):
     ratelimit._hits.clear()
     monkeypatch.setattr(settings, "assistant_rate_limit_per_minute", 2)
     for _ in range(2):
-        assert client.post("/v1/assistant/ask",
-                           json={"question": "AQI?", **ANAND_VIHAR}).status_code == 200
+        assert (
+            client.post("/v1/assistant/ask", json={"question": "AQI?", **ANAND_VIHAR}).status_code
+            == 200
+        )
     response = client.post("/v1/assistant/ask", json={"question": "AQI?", **ANAND_VIHAR})
     assert response.status_code == 429
     assert response.json()["error"]["code"] == "rate_limited"
@@ -175,6 +195,5 @@ def test_assistant_rate_limit(client, monkeypatch):
 
 
 def test_question_length_cap(client):
-    response = client.post("/v1/assistant/ask",
-                           json={"question": "x" * 1001, **ANAND_VIHAR})
+    response = client.post("/v1/assistant/ask", json={"question": "x" * 1001, **ANAND_VIHAR})
     assert response.status_code == 422

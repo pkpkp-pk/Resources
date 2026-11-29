@@ -1,9 +1,14 @@
 from app.context import AirContext
 from app.planner import build_plan
 
-ROUTINE = {"wake_time": "06:30", "sleep_time": "23:00", "commute_start": "08:30",
-           "commute_duration_minutes": 40, "travel_mode": "walk",
-           "outdoor_activity": {"type": "run", "time": "07:00", "duration_minutes": 30}}
+ROUTINE = {
+    "wake_time": "06:30",
+    "sleep_time": "23:00",
+    "commute_start": "08:30",
+    "commute_duration_minutes": 40,
+    "travel_mode": "walk",
+    "outdoor_activity": {"type": "run", "time": "07:00", "duration_minutes": 30},
+}
 
 
 def air(category):

@@ -1,4 +1,5 @@
 """Application settings. Secrets arrive only through environment variables."""
+
 import os
 import tempfile
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -32,6 +33,7 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
+        """Return configured CORS origins as trimmed, nonempty strings."""
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
 
@@ -46,13 +48,14 @@ def normalise_postgres_url(url: str) -> str:
     """
     for scheme in ("postgres://", "postgresql://"):
         if url.startswith(scheme):
-            url = "postgresql+psycopg://" + url[len(scheme):]
+            url = "postgresql+psycopg://" + url[len(scheme) :]
             break
     if not url.startswith("postgresql"):
         return url  # e.g. sqlite URLs pass through untouched
     parts = urlsplit(url)
-    query = urlencode([(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
-                       if k != "supa"])
+    query = urlencode(
+        [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "supa"]
+    )
     return urlunsplit((parts.scheme, parts.netloc, parts.path, query, parts.fragment))
 
 

@@ -1,15 +1,15 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.reliability import plausible_values, reading_status
 
-NOW = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 28, 12, 0, tzinfo=UTC)
 FULL = {"pm25": 100.0, "pm10": 180.0, "no2": 40.0, "so2": 10.0, "co": 1.0, "o3": 30.0}
 
 
 def test_unavailable_when_no_values():
     assert reading_status(None, NOW, NOW) == "Unavailable"
     assert reading_status({}, NOW, NOW) == "Unavailable"
-    assert reading_status({p: None for p in FULL}, NOW, NOW) == "Unavailable"
+    assert reading_status(dict.fromkeys(FULL), NOW, NOW) == "Unavailable"
 
 
 def test_incomplete_when_too_few_pollutants():

@@ -35,8 +35,14 @@ with TestClient(app) as client:
     assert data["reading"]["aqi"] == 345  # cold-start fixture ingest ran
     print(json.dumps({"entrypoint": "ok", "status": data["data_status"]["status"]}))
 """
-    result = subprocess.run([sys.executable, "-c", script], cwd=BACKEND_ROOT, env=env,
-                            capture_output=True, text=True, timeout=120)
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=BACKEND_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     assert result.returncode == 0, result.stderr[-2000:]
     assert json.loads(result.stdout.strip().splitlines()[-1])["entrypoint"] == "ok"
 
@@ -53,8 +59,9 @@ def test_cron_ingest_with_admin_token(client):
 
 def test_cron_ingest_with_bearer_secret(client, monkeypatch):
     monkeypatch.setattr("app.routers.admin.settings.cron_secret", "test-secret")
-    response = client.get("/v1/admin/cron/ingest",
-                          headers={"Authorization": "Bearer test-secret"})
+    response = client.get("/v1/admin/cron/ingest", headers={"Authorization": "Bearer test-secret"})
     assert response.status_code == 200
-    assert client.get("/v1/admin/cron/ingest",
-                      headers={"Authorization": "Bearer wrong"}).status_code == 403
+    assert (
+        client.get("/v1/admin/cron/ingest", headers={"Authorization": "Bearer wrong"}).status_code
+        == 403
+    )

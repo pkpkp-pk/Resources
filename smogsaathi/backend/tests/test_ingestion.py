@@ -4,18 +4,21 @@ Production bug: /latest results have no `parameter` object; metadata comes
 from location['sensors'] keyed by sensorsId. The old parser read
 result['parameter'], skipped every value and wrote zero readings.
 """
-import pytest
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
+import pytest
 
 from app.db import SessionLocal
 from app.ingestion import OpenAQProvider
 from app.models import Reading
 
-NOW_ISO = datetime.now(timezone.utc).isoformat()  # relative to now: never goes ancient
+NOW_ISO = datetime.now(UTC).isoformat()  # relative to now: never goes ancient
 
 LOCATION = {
-    "id": 999, "name": "Test Station", "_city": "Delhi",
+    "id": 999,
+    "name": "Test Station",
+    "_city": "Delhi",
     "coordinates": {"latitude": 28.6, "longitude": 77.2},
     "sensors": [
         {"id": 11, "parameter": {"name": "pm25", "units": "µg/m³"}},
@@ -26,13 +29,15 @@ LOCATION = {
     ],
 }
 
-LATEST = {"results": [
-    {"sensorsId": 11, "value": 120.5, "datetime": {"utc": NOW_ISO}},
-    {"sensorsId": 12, "value": 210.0, "datetime": {"utc": NOW_ISO}},
-    {"sensorsId": 13, "value": 44.0, "datetime": {"utc": NOW_ISO}},
-    {"sensorsId": 14, "value": 1.2, "datetime": {"utc": NOW_ISO}},
-    {"sensorsId": 15, "value": 80.0, "datetime": {"utc": NOW_ISO}},
-]}
+LATEST = {
+    "results": [
+        {"sensorsId": 11, "value": 120.5, "datetime": {"utc": NOW_ISO}},
+        {"sensorsId": 12, "value": 210.0, "datetime": {"utc": NOW_ISO}},
+        {"sensorsId": 13, "value": 44.0, "datetime": {"utc": NOW_ISO}},
+        {"sensorsId": 14, "value": 1.2, "datetime": {"utc": NOW_ISO}},
+        {"sensorsId": 15, "value": 80.0, "datetime": {"utc": NOW_ISO}},
+    ]
+}
 
 
 @pytest.fixture
@@ -60,8 +65,13 @@ def test_latest_parsed_via_sensor_metadata(provider):
 
 
 def test_no_usable_values_writes_nothing(provider, monkeypatch):
-    monkeypatch.setattr(provider, "_get", lambda path, **params: {"results": [
-        {"sensorsId": 14, "value": 1.2, "datetime": {"utc": NOW_ISO}}]})
+    monkeypatch.setattr(
+        provider,
+        "_get",
+        lambda path, **params: {
+            "results": [{"sensorsId": 14, "value": 1.2, "datetime": {"utc": NOW_ISO}}]
+        },
+    )
     db = SessionLocal()
     try:
         location = {**LOCATION, "id": 1000}

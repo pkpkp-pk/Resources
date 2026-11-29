@@ -18,8 +18,9 @@ def codes(ctx):
 
 
 def test_very_poor_outdoor_exercise_moves_indoor():
-    ctx = RuleContext(aqi_category="Very Poor", data_status="Reliable",
-                      activities={"outdoor_exercise"})
+    ctx = RuleContext(
+        aqi_category="Very Poor", data_status="Reliable", activities={"outdoor_exercise"}
+    )
     assert "MOVE_INDOOR" in codes(ctx)
     assert "WEAR_MASK" in codes(ctx)
 
@@ -30,8 +31,12 @@ def test_no_exercise_rule_without_activity():
 
 
 def test_unavailable_suppresses_numeric_advice():
-    ctx = RuleContext(aqi_category=None, data_status="Unavailable",
-                      activities={"outdoor_exercise"}, has_purifier=True)
+    ctx = RuleContext(
+        aqi_category=None,
+        data_status="Unavailable",
+        activities={"outdoor_exercise"},
+        has_purifier=True,
+    )
     assert codes(ctx) == ["NO_NUMERIC_ADVICE"]
 
 
@@ -46,13 +51,13 @@ def test_good_day():
 
 
 def test_purifier_rule_requires_purifier():
-    base = dict(aqi_category="Poor", data_status="Reliable")
+    base = {"aqi_category": "Poor", "data_status": "Reliable"}
     assert "RUN_PURIFIER" in codes(RuleContext(has_purifier=True, **base))
     assert "RUN_PURIFIER" not in codes(RuleContext(has_purifier=False, **base))
 
 
 def test_open_commute_only_for_open_modes():
-    base = dict(aqi_category="Severe", data_status="Reliable")
+    base = {"aqi_category": "Severe", "data_status": "Reliable"}
     assert "ENCLOSED_COMMUTE" in codes(RuleContext(open_commute=True, **base))
     assert "ENCLOSED_COMMUTE" not in codes(RuleContext(open_commute=False, **base))
 

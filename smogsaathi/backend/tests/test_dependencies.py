@@ -10,12 +10,13 @@ def test_dependencies_requires_token(client):
 def test_dependencies_report(client, monkeypatch):
     def fake_get(url, **kwargs):
         if "generativelanguage" in url:
-            return httpx.Response(200, json={"name": "model"},
-                                  request=httpx.Request("GET", url))
+            return httpx.Response(200, json={"name": "model"}, request=httpx.Request("GET", url))
         if "open-meteo" in url:
-            return httpx.Response(200, json={"current": {"temperature_2m": 18.0}},
-                                  request=httpx.Request("GET", url))
+            return httpx.Response(
+                200, json={"current": {"temperature_2m": 18.0}}, request=httpx.Request("GET", url)
+            )
         raise httpx.ConnectError("unexpected host")
+
     monkeypatch.setattr("app.routers.admin.httpx.get", fake_get)
     monkeypatch.setattr("app.routers.admin.settings.gemini_api_key", "test-key")
 
@@ -29,9 +30,12 @@ def test_dependencies_report(client, monkeypatch):
 
 def test_dependencies_gemini_not_configured(client, monkeypatch):
     monkeypatch.setattr("app.routers.admin.settings.gemini_api_key", None)
-    monkeypatch.setattr("app.routers.admin.httpx.get",
-                        lambda url, **kw: httpx.Response(200, json={"current": {"temperature_2m": 1}},
-                                                         request=httpx.Request("GET", url)))
+    monkeypatch.setattr(
+        "app.routers.admin.httpx.get",
+        lambda url, **kw: httpx.Response(
+            200, json={"current": {"temperature_2m": 1}}, request=httpx.Request("GET", url)
+        ),
+    )
     data = client.get("/v1/admin/dependencies", headers=HEADERS).json()
     assert data["gemini"]["status"] == "not_configured"
 
@@ -39,6 +43,7 @@ def test_dependencies_gemini_not_configured(client, monkeypatch):
 def test_dependencies_down_service_reported_not_raised(client, monkeypatch):
     def fake_get(url, **kwargs):
         raise httpx.ConnectError("connection refused")
+
     monkeypatch.setattr("app.routers.admin.httpx.get", fake_get)
     monkeypatch.setattr("app.routers.admin.settings.gemini_api_key", "test-key")
     data = client.get("/v1/admin/dependencies", headers=HEADERS).json()
